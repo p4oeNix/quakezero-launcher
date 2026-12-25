@@ -435,7 +435,7 @@ static bool File_Place(const char* from, const char* to, Sint64 size, bool link)
 
 static SDL_EnumerationResult SDLCALL Tree_Each(void* userdata, const char* dir, const char* name) {
     walk_t* walk = userdata;
-    char from[1200], to[1200];
+    char from[1200], to[1200], over[1200];
     SDL_PathInfo info;
     const char* ext = strrchr(name, '.');
 
@@ -455,6 +455,10 @@ static SDL_EnumerationResult SDLCALL Tree_Each(void* userdata, const char* dir, 
                 SDL_snprintf(to, sizeof(to), "%s/%s", walk->to, name);
                 inner.to = to;
             }
+            if (walk->over) {
+                SDL_snprintf(over, sizeof(over), "%s/%s", walk->over, name);
+                inner.over = over;
+            }
             SDL_EnumerateDirectory(from, Tree_Each, &inner);
             walk->ok = walk->ok && inner.ok;
         }
@@ -463,6 +467,12 @@ static SDL_EnumerationResult SDLCALL Tree_Each(void* userdata, const char* dir, 
     if (info.type != SDL_PATHTYPE_FILE || (walk->kind == KIND_CONFIG && (!ext || SDL_strcasecmp(ext, ".cfg"))) ||
         (walk->kind == KIND_DEMOS && (!ext || SDL_strncasecmp(ext, ".dm_", 4)))) {
         return SDL_ENUM_CONTINUE;
+    }
+    if (walk->over) {
+        SDL_snprintf(over, sizeof(over), "%s/%s", walk->over, name);
+        if (SDL_GetPathInfo(over, NULL)) {
+            return SDL_ENUM_CONTINUE;
+        }
     }
     if (!walk->to) {
         setup.count[walk->kind]++;
@@ -481,7 +491,7 @@ static SDL_EnumerationResult SDLCALL Tree_Each(void* userdata, const char* dir, 
 
 static bool Tree_Walk(int kind, const char* to, bool link) {
     static const char* const folders[KIND_COUNT] = {"", "/ui", "/demos"};
-    char from[1200], dest[1200];
+    char from[1200], dest[1200], over[1200];
     walk_t walk;
 
     memset(&walk, 0, sizeof(walk));
@@ -492,8 +502,18 @@ static bool Tree_Walk(int kind, const char* to, bool link) {
         SDL_snprintf(dest, sizeof(dest), "%s%s", to, folders[kind]);
         walk.to = dest;
     }
-    SDL_snprintf(from, sizeof(from), "%s%s", setup.user, folders[kind]);
-    SDL_EnumerateDirectory(from, Tree_Each, &walk);
+    if (setup.user[0]) {
+        SDL_snprintf(from, sizeof(from), "%s%s", setup.user, folders[kind]);
+        SDL_EnumerateDirectory(from, Tree_Each, &walk);
+    }
+    if (kind == KIND_HUD && setup.ql[0]) {
+        if (setup.user[0]) {
+            SDL_snprintf(over, sizeof(over), "%s%s", setup.user, folders[kind]);
+            walk.over = over;
+        }
+        SDL_snprintf(from, sizeof(from), "%s/baseq3%s", setup.ql, folders[kind]);
+        SDL_EnumerateDirectory(from, Tree_Each, &walk);
+    }
     return walk.ok;
 }
 
@@ -730,7 +750,7 @@ static void Setup_Scan(void) {
         setup.share = SDL_atoi(SDL_getenv("LAUNCHER_COMPARTIR")) != 0;
     }
 #endif
-    for (kind = 0; setup.user[0] && kind < KIND_COUNT; kind++) {
+    for (kind = 0; kind < KIND_COUNT; kind++) {
         Tree_Walk(kind, NULL, false);
     }
 }

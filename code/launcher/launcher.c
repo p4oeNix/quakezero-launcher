@@ -648,6 +648,7 @@ typedef struct {
 
 typedef struct {
     const char* to;
+    const char* over;
     int kind;
     int depth;
     bool link;
