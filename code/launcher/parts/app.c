@@ -921,7 +921,7 @@ static bool Launch_Poll(void) {
 
     if (steamLaunch && (now - steamLaunch > 120000 || !Play_Ready())) {
         steamLaunch = steamReady = 0;
-    } else if (steamLaunch && !steamMissing && Steam_LoggedIn()) {
+    } else if (steamLaunch && !steamMissing && Steam_Ready()) {
         if (!steamReady) {
             steamReady = now;
         } else if (now - steamReady > 2500) {

@@ -41,6 +41,7 @@
 #include <unistd.h>
 #endif
 #ifdef __APPLE__
+#include <libproc.h>
 #include <limits.h>
 #include <mach-o/dyld.h>
 #endif

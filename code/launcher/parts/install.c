@@ -591,6 +591,23 @@ static bool Steam_Running(void) {
     SDL_CloseIO(f);
     comm[got] = '\0';
     return !strncmp(comm, "steam", 5);
+#elif defined(__APPLE__)
+    int max = proc_listallpids(NULL, 0);
+    char name[64];
+    pid_t* pids;
+    bool running = false;
+    int count, i;
+
+    pids = max > 0 ? (pid_t*)SDL_malloc((size_t)max * sizeof(*pids)) : NULL;
+    if (!pids) {
+        return true;
+    }
+    count = proc_listallpids(pids, max * (int)sizeof(*pids));
+    for (i = 0; !running && i < count; i++) {
+        running = proc_name(pids[i], name, sizeof(name)) > 0 && !strcmp(name, "steam_osx");
+    }
+    SDL_free(pids);
+    return count <= 0 || running;
 #else
     return true;
 #endif
@@ -603,6 +620,16 @@ static bool Steam_LoggedIn(void) {
     return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Valve\\Steam\\ActiveProcess", L"ActiveUser", RRF_RT_REG_DWORD, NULL, &user, &bytes) == ERROR_SUCCESS && user;
 #else
     return true;
+#endif
+}
+
+static bool Steam_Ready(void) {
+#ifdef __APPLE__
+    int state = SteamF_State();
+
+    return state == STEAMF_UP || state == STEAMF_REFUSED || state == STEAMF_MISSING;
+#else
+    return Steam_LoggedIn();
 #endif
 }
 
